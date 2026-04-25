@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>やること</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ["Noto Sans JP", "sans-serif"] }
+        }
+      }
+    };
+  </script>
+  <style>
+    .todo-item:hover .delete-btn { opacity: 1; }
+  </style>
+</head>
+<body class="min-h-screen bg-stone-50 font-sans">
+
+<main class="flex flex-col items-center py-16 px-4">
+  <div class="w-full max-w-lg">
+
+    <!-- Header -->
+    <div class="mb-10">
+      <h1 class="text-3xl font-bold text-stone-800 tracking-tight">やること</h1>
+      <p id="subtitle" class="mt-1 text-sm text-stone-400"></p>
+    </div>
+
+    <!-- Input -->
+    <div class="flex gap-2 mb-8">
+      <input
+        id="input"
+        type="text"
+        placeholder="タスクを入力..."
+        class="flex-1 rounded-xl border border-stone-200 bg-white px-4 py-3 text-stone-800 text-sm placeholder-stone-300 shadow-sm outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-100 transition"
+      />
+      <button
+        id="add-btn"
+        class="rounded-xl bg-stone-800 px-5 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-stone-700 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
+      >
+        追加
+      </button>
+    </div>
+
+    <!-- Empty state -->
+    <div id="empty" class="hidden text-center py-16 text-stone-300 text-sm select-none">
+      タスクがありません
+    </div>
+
+    <!-- Lists -->
+    <div id="lists" class="space-y-6">
+      <section id="pending-section">
+        <ul id="pending-list" class="space-y-2"></ul>
+      </section>
+      <section id="done-section" class="hidden">
+        <p class="text-xs font-medium text-stone-300 uppercase tracking-widest mb-2 pl-1">完了済み</p>
+        <ul id="done-list" class="space-y-2"></ul>
+      </section>
+    </div>
+
+  </div>
+</main>
+
+<script>
+  const STORAGE_KEY = "todos_v1";
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+    catch { return []; }
+  }
+
+  function save(todos) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+  }
+
+  function genId() {
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+
+  function createItem(todo) {
+    const li = document.createElement("li");
+    li.className = "todo-item group flex items-center gap-3 rounded-xl bg-white border border-stone-100 px-4 py-3 shadow-sm transition hover:shadow-md";
+    li.dataset.id = todo.id;
+
+    // Circle button
+    const circle = document.createElement("button");
+    circle.type = "button";
+    circle.setAttribute("aria-label", todo.done ? "未完了に戻す" : "完了にする");
+    circle.className = "flex-shrink-0 w-5 h-5 rounded-full border-2 border-stone-300 flex items-center justify-center transition hover:border-stone-500";
+    if (todo.done) {
+      circle.style.backgroundColor = "#292524";
+      circle.style.borderColor = "#292524";
+    }
+    circle.innerHTML = todo.done
+      ? `<svg class="w-3 h-3 text-white" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>`
+      : "";
+    circle.addEventListener("click", () => toggle(todo.id));
+
+    // Text
+    const span = document.createElement("span");
+    span.className = `flex-1 text-sm leading-relaxed transition-colors ${todo.done ? "line-through text-stone-300" : "text-stone-700"}`;
+    span.textContent = todo.text;
+
+    // Delete button
+    const del = document.createElement("button");
+    del.type = "button";
+    del.setAttribute("aria-label", "削除");
+    del.className = "delete-btn flex-shrink-0 opacity-0 text-stone-300 hover:text-red-400 transition-all";
+    del.innerHTML = `<svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>`;
+    del.addEventListener("click", () => remove(todo.id));
+
+    li.appendChild(circle);
+    li.appendChild(span);
+    li.appendChild(del);
+    return li;
+  }
+
+  function render() {
+    const todos = load();
+    const pending = todos.filter(t => !t.done);
+    const done = todos.filter(t => t.done);
+
+    // Subtitle
+    document.getElementById("subtitle").textContent =
+      todos.length === 0
+        ? ""
+        : pending.length === 0
+          ? "すべて完了しています"
+          : `あと ${pending.length} 件残っています`;
+
+    // Empty state
+    document.getElementById("empty").classList.toggle("hidden", todos.length > 0);
+    document.getElementById("lists").classList.toggle("hidden", todos.length === 0);
+
+    // Pending
+    const pendingList = document.getElementById("pending-list");
+    pendingList.innerHTML = "";
+    pending.forEach(t => pendingList.appendChild(createItem(t)));
+
+    // Done
+    const doneSection = document.getElementById("done-section");
+    const doneList = document.getElementById("done-list");
+    doneSection.classList.toggle("hidden", done.length === 0);
+    doneList.innerHTML = "";
+    done.forEach(t => doneList.appendChild(createItem(t)));
+  }
+
+  function add() {
+    const input = document.getElementById("input");
+    const text = input.value.trim();
+    if (!text) return;
+    const todos = load();
+    todos.unshift({ id: genId(), text, done: false, createdAt: Date.now() });
+    save(todos);
+    input.value = "";
+    render();
+    input.focus();
+  }
+
+  function toggle(id) {
+    const todos = load();
+    const t = todos.find(t => t.id === id);
+    if (t) t.done = !t.done;
+    save(todos);
+    render();
+  }
+
+  function remove(id) {
+    save(load().filter(t => t.id !== id));
+    render();
+  }
+
+  // Events
+  document.getElementById("add-btn").addEventListener("click", add);
+  document.getElementById("input").addEventListener("keydown", e => {
+    if (e.key === "Enter") add();
+  });
+  // Init
+  render();
+</script>
+
+</body>
+</html>

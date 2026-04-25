@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "PowerShell($env:PATH -split \";\" | Where-Object { $_ -match \"node|npm\" })",
+      "PowerShell(Test-Path \"C:\\\\Program Files\\\\nodejs\\\\npm.cmd\"; Test-Path \"$env:APPDATA\\\\npm\\\\npm.cmd\"; Test-Path \"C:\\\\nvm\\\\nodejs\\\\npm.cmd\")",
+      "PowerShell(Get-Command bun, pnpm, yarn -ErrorAction SilentlyContinue)",
+      "mcp__Claude_Preview__preview_start"
+    ]
+  }
+}
